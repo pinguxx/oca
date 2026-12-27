@@ -22,12 +22,8 @@
   --text-muted: #94a3b8;
   --text-bright: #ffffff;
 
-  --board-bg: #fdf6e2;
-  --board-track: #e9d8a6;
-  --board-border: #bb9457;
-
-  --font-body: 'Outfit', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-serif: 'Playfair Display', Georgia, serif;
+  --font-body: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-serif: Georgia, "Times New Roman", Cambria, serif;
 }
 
 * {
@@ -1458,7 +1454,7 @@ body {
 }
 
 .svg-card-num-text {
-  font-family: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--font-body);
   font-weight: 900;
   font-size: 13.5px;
   fill: #851e1e;
@@ -1475,7 +1471,7 @@ body {
 }
 
 .svg-indicaciones-title {
-  font-family: 'Playfair Display', serif;
+  font-family: var(--font-serif);
   font-weight: 900;
   font-size: 20px;
   letter-spacing: 2px;
@@ -2358,4 +2354,61 @@ body {
   margin-top: 16px;
   display: flex;
   justify-content: flex-end;
+}
+
+/* Keyboard accessibility */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+}
+
+.btn-close {
+  min-width: 40px;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+}
+
+.btn-lang-toggle {
+  white-space: nowrap;
+}
+
+/* Keep rhyme banner clear of viewport top edge */
+.rhyme-banner {
+  top: max(12px, env(safe-area-inset-top));
+}
+
+@media (max-width: 768px) {
+  .text-input,
+  select.text-input {
+    font-size: 16px;
+  }
+
+  .logo-title {
+    font-size: 0.85rem;
+    line-height: 1.15;
+  }
+
+  .btn-lang-toggle {
+    min-width: 52px;
+    white-space: nowrap;
+    font-size: 0.72rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

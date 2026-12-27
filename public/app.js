@@ -775,19 +775,36 @@ class OcaGameApp {
         `;
     }
 
+    escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    safeColor(color, fallback = '#e63946') {
+        const s = String(color || '').trim();
+        return /^#[0-9a-fA-F]{3,8}$/.test(s) ? s : fallback;
+    }
+
     ensureTokenElement(player) {
         let tokenEl = document.getElementById(`token-group-${player.id}`);
         if (!tokenEl) {
             const tokensGroup = document.getElementById('svg-tokens-group');
             if (!tokensGroup) return null;
 
+            const safeFill = this.safeColor(player.color);
+            const safeAvatar = this.escapeHtml(player.avatar);
             tokenEl = document.createElementNS('http://www.w3.org/2000/svg', 'g');
             tokenEl.setAttribute('id', `token-group-${player.id}`);
             tokenEl.setAttribute('class', 'token-group');
             tokenEl.innerHTML = `
-                <circle class="token-circle" r="20" fill="${player.color}"/>
+                <circle class="token-circle" r="20" fill="${safeFill}"/>
                 <circle r="17.5" fill="none" stroke="rgba(255,255,255,0.75)" stroke-width="1.8"/>
-                <text class="token-avatar" y="0">${player.avatar}</text>
+                <text class="token-avatar" y="0">${safeAvatar}</text>
             `;
             const pos = this.playerPositions[player.id] ?? player.position ?? 0;
             const coords = this.boardCoords[pos] || this.boardCoords[0];
@@ -1863,8 +1880,8 @@ class OcaGameApp {
             const botLabel = this.currentLang === 'en' ? 'AI BOT' : 'BOT IA';
             li.innerHTML = `
                 <div class="waiting-player-info">
-                    <span class="waiting-player-avatar">${p.avatar}</span>
-                    <span class="waiting-player-name">${p.name}</span>
+                    <span class="waiting-player-avatar">${this.escapeHtml(p.avatar)}</span>
+                    <span class="waiting-player-name">${this.escapeHtml(p.name)}</span>
                     ${isHostP ? `<span class="host-tag">${hostLabel}</span>` : ''}
                     ${p.is_bot ? `<span class="bot-tag">${botLabel}</span>` : ''}
                 </div>
@@ -1932,8 +1949,8 @@ class OcaGameApp {
 
                 const posLabel = this.currentLang === 'en' ? `Space ${p.position}` : `Casilla ${p.position}`;
                 item.innerHTML = `
-                    <span class="game-player-avatar">${p.avatar}</span>
-                    <span class="game-player-name">${p.name}</span>
+                    <span class="game-player-avatar">${this.escapeHtml(p.avatar)}</span>
+                    <span class="game-player-name">${this.escapeHtml(p.name)}</span>
                     ${trapTag}
                     <span class="game-player-pos">${posLabel}</span>
                 `;
@@ -2006,7 +2023,15 @@ class OcaGameApp {
 
         const item = document.createElement('div');
         item.className = 'chat-item';
-        item.innerHTML = `<span class="chat-author">${msg.sender_name}:</span> <span class="chat-text">${msg.text}</span>`;
+        const authorEl = document.createElement('span');
+        authorEl.className = 'chat-author';
+        authorEl.textContent = `${msg.sender_name || ''}:`;
+        const textEl = document.createElement('span');
+        textEl.className = 'chat-text';
+        textEl.textContent = msg.text || '';
+        item.appendChild(authorEl);
+        item.appendChild(document.createTextNode(' '));
+        item.appendChild(textEl);
         list.appendChild(item);
         list.scrollTop = list.scrollHeight;
     }
@@ -2026,10 +2051,15 @@ class OcaGameApp {
         item.style.left = `${leftPct}%`;
 
         const nameLabel = senderName ? `${senderAvatar || ''} ${senderName}` : (senderAvatar || '');
-        item.innerHTML = `
-            <span class="floating-reaction-emoji">${emoji}</span>
-            <span class="floating-reaction-author" style="color: ${senderColor || '#ffffff'}">${nameLabel}</span>
-        `;
+        const emojiEl = document.createElement('span');
+        emojiEl.className = 'floating-reaction-emoji';
+        emojiEl.textContent = emoji || '';
+        const authorEl = document.createElement('span');
+        authorEl.className = 'floating-reaction-author';
+        authorEl.style.color = this.safeColor(senderColor, '#ffffff');
+        authorEl.textContent = nameLabel;
+        item.appendChild(emojiEl);
+        item.appendChild(authorEl);
 
         layer.appendChild(item);
         setTimeout(() => {
@@ -2101,8 +2131,8 @@ class OcaGameApp {
                 const posLabel = this.currentLang === 'en' ? `Space ${p.position}` : `Casilla ${p.position}`;
                 box.innerHTML = `
                     <div class="podium-rank-badge">${medals[idx] || '🏅'}</div>
-                    <div class="podium-avatar">${p.avatar}</div>
-                    <div class="podium-name">${p.name}</div>
+                    <div class="podium-avatar">${this.escapeHtml(p.avatar)}</div>
+                    <div class="podium-name">${this.escapeHtml(p.name)}</div>
                     <div class="podium-tile">${posLabel}</div>
                 `;
                 podiumContainer.appendChild(box);
@@ -2118,11 +2148,11 @@ class OcaGameApp {
                 const card = document.createElement('div');
                 card.className = 'award-badge-card';
                 card.innerHTML = `
-                    <div class="award-badge-icon">${aw.icon}</div>
+                    <div class="award-badge-icon">${this.escapeHtml(aw.icon)}</div>
                     <div class="award-badge-info">
-                        <div class="award-badge-title">${aw.title}</div>
-                        <div class="award-badge-player">${aw.avatar} ${aw.playerName}</div>
-                        <div class="award-badge-detail">${aw.detail}</div>
+                        <div class="award-badge-title">${this.escapeHtml(aw.title)}</div>
+                        <div class="award-badge-player">${this.escapeHtml(aw.avatar)} ${this.escapeHtml(aw.playerName)}</div>
+                        <div class="award-badge-detail">${this.escapeHtml(aw.detail)}</div>
                     </div>
                 `;
                 awardsContainer.appendChild(card);
@@ -2683,6 +2713,11 @@ class OcaGameApp {
             if (window.ocaAudio) {
                 this.soundEnabled = window.ocaAudio.toggleMute();
                 e.currentTarget.textContent = this.soundEnabled ? '🔊' : '🔇';
+                const label = this.currentLang === 'en'
+                    ? (this.soundEnabled ? 'Mute sound' : 'Unmute sound')
+                    : (this.soundEnabled ? 'Silenciar sonido' : 'Activar sonido');
+                e.currentTarget.setAttribute('aria-label', label);
+                e.currentTarget.setAttribute('aria-pressed', String(!this.soundEnabled));
             }
         });
 
@@ -2745,6 +2780,9 @@ class OcaGameApp {
         window.addEventListener('resize', () => {
             this.confettiCanvas.width = window.innerWidth;
             this.confettiCanvas.height = window.innerHeight;
+            if (this.camera && this.camera.isZoomed) {
+                this.resetCameraToFullView(0.2);
+            }
         });
     }
 
