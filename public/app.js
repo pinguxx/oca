@@ -252,20 +252,32 @@ class OcaGameApp {
         await this.loadBoardData();
         this.renderMontecarloBoard();
 
-        // Check URL parameters for direct room join (e.g. ?room=OC24)
+        // Check URL parameters for direct room join (e.g. ?room=OC24&player=NAME&auto=1)
         const urlParams = new URLSearchParams(window.location.search);
-        const roomParam = urlParams.get('room');
+        const roomParam = (urlParams.get('room') || '').trim().toUpperCase();
+        const urlPlayer = (urlParams.get('player') || urlParams.get('name') || '').trim();
+        const urlAvatar = (urlParams.get('avatar') || '').trim();
+        const urlAuto = urlParams.get('auto') === '1';
         if (roomParam) {
-            document.getElementById('join-code-input').value = roomParam.toUpperCase();
+            document.getElementById('join-code-input').value = roomParam;
             this.switchTab('tab-join', 'panel-join');
         }
 
-        // Restore stored player name if available
+        // Restore stored player name if available (or use La Feria query param)
         const stored = this.getStoredSession();
-        if (stored && stored.playerName) {
-            const nameInput = document.getElementById('player-name-input');
-            if (nameInput) nameInput.value = stored.playerName;
+        const nameInput = document.getElementById('player-name-input');
+        if (nameInput) {
+            if (urlPlayer) {
+                nameInput.value = urlPlayer;
+            } else if (stored && stored.playerName) {
+                nameInput.value = stored.playerName;
+            }
         }
+        this._pendingAutoJoin = (roomParam && urlAuto) ? {
+            roomCode: roomParam,
+            playerName: urlPlayer || (stored && stored.playerName) || 'Jugador',
+            avatar: urlAvatar || undefined
+        } : null;
 
         // Initialize dice in settled state without seam artifacts
         const c1 = document.getElementById('cube-die-1');
@@ -1365,9 +1377,21 @@ class OcaGameApp {
                 }
             }, 30000);
 
-            // Auto-reconnect if session exists
+            // Auto join-or-create when launched from La Feria (?room=CODE&auto=1)
             const session = this.getStoredSession();
-            if (session && session.roomCode && session.playerId) {
+            if (this._pendingAutoJoin && (!session || !session.roomCode || session.roomCode.toUpperCase() !== this._pendingAutoJoin.roomCode)) {
+                const aj = this._pendingAutoJoin;
+                this._pendingAutoJoin = null;
+                this.send({
+                    action: 'join_room',
+                    room_code: aj.roomCode,
+                    player_name: aj.playerName,
+                    avatar: aj.avatar,
+                    create_if_missing: true
+                });
+            } else if (session && session.roomCode && session.playerId) {
+                const createIfMissing = Boolean(this._pendingAutoJoin && session.roomCode.toUpperCase() === this._pendingAutoJoin.roomCode);
+                this._pendingAutoJoin = null;
                 this.showToast(this.currentLang === 'en' ? `🔄 Reconnecting to room ${session.roomCode}...` : `🔄 Reconectando a la sala ${session.roomCode}...`);
                 this.send({
                     action: 'join_room',
@@ -1375,7 +1399,8 @@ class OcaGameApp {
                     player_name: session.playerName,
                     player_id: session.playerId,
                     avatar: session.avatar,
-                    color: session.color
+                    color: session.color,
+                    create_if_missing: createIfMissing
                 });
             }
         };

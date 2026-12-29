@@ -233,6 +233,8 @@ enum ClientMessage {
         color: Option<String>,
         avatar: Option<String>,
         player_id: Option<String>,
+        #[serde(default)]
+        create_if_missing: bool,
     },
     StartGame,
     RestartGame,
@@ -354,6 +356,7 @@ pub async fn handle_ws_connection(socket: WebSocket, state: AppState) {
                 color,
                 avatar,
                 player_id,
+                create_if_missing,
             } => {
                 let code = room_code.trim().to_uppercase();
                 let mut is_reconnect = false;
@@ -361,6 +364,52 @@ pub async fn handle_ws_connection(socket: WebSocket, state: AppState) {
 
                 {
                     let mut rooms_guard = state.rooms.write().await;
+                    if !rooms_guard.contains_key(&code)
+                        && create_if_missing
+                        && (4..=12).contains(&code.len())
+                        && code.chars().all(|c| c.is_ascii_alphanumeric())
+                    {
+                        if rooms_guard.len() >= MAX_ACTIVE_ROOMS {
+                            send_direct(
+                                &tx,
+                                &json!({ "type": "error", "message": "Límite de salas activas alcanzado." }),
+                            );
+                            continue;
+                        }
+                        let p_id = format!("user_{:08x}", rand::rng().random_range(0..u32::MAX));
+                        let p_name = sanitize_name(&player_name.unwrap_or_default(), "Jugador 1");
+                        let p_color = sanitize_color(color, "#e63946");
+                        let p_avatar = sanitize_avatar(avatar, "🪿");
+                        let room = GameRoom::new(
+                            code.clone(),
+                            p_id.clone(),
+                            p_name,
+                            Some(p_color),
+                            Some(p_avatar),
+                            true,
+                        );
+                        let room_snapshot = room.clone();
+                        rooms_guard.insert(code.clone(), room);
+                        drop(rooms_guard);
+                        {
+                            let mut sockets_guard = state.sockets.write().await;
+                            sockets_guard
+                                .entry(code.clone())
+                                .or_default()
+                                .insert(conn_id.clone(), tx.clone());
+                        }
+                        current_room_code = Some(code.clone());
+                        current_player_id = Some(p_id.clone());
+                        send_direct(
+                            &tx,
+                            &json!({
+                                "type": "room_created",
+                                "room": room_snapshot,
+                                "my_id": p_id
+                            }),
+                        );
+                        continue;
+                    }
                     if let Some(room) = rooms_guard.get_mut(&code) {
                         if let Some(ref req_id) = player_id {
                             if room.players.iter().any(|p| p.id == *req_id) {
